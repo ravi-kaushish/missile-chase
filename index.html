@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CatchMe - 3D Missile Evasion</title>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      html, body {
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: #0a0a0a;
+        font-family: 'Courier New', monospace;
+        color: #e0e0e0;
+      }
+      #app {
+        width: 100%;
+        height: 100%;
+        position: relative;
+      }
+      canvas {
+        display: block;
+      }
+
+      /* HUD Overlay */
+      #hud {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+        display: none;
+        font-size: 13px;
+      }
+      #hud > * {
+        pointer-events: auto;
+      }
+
+      /* Top bar */
+      #hud-top {
+        position: absolute;
+        top: 10px;
+        left: 10px;
+        right: 10px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      #hud-timer, #hud-interceptor-count, #hud-camera-mode {
+        background: rgba(0, 0, 0, 0.7);
+        padding: 6px 12px;
+        border-radius: 4px;
+        border: 1px solid #333;
+      }
+
+      /* Bottom bar */
+      #hud-bottom {
+        position: absolute;
+        bottom: 40px;
+        left: 170px;
+        right: 10px;
+        display: flex;
+        gap: 20px;
+        align-items: flex-end;
+      }
+      #hud-stats {
+        background: rgba(0, 0, 0, 0.7);
+        padding: 8px 14px;
+        border-radius: 4px;
+        border: 1px solid #333;
+        line-height: 1.6;
+      }
+
+      /* Minimap */
+      #minimap-container {
+        position: absolute;
+        bottom: 40px;
+        left: 10px;
+        width: 150px;
+        height: 150px;
+        border: 1px solid #444;
+        background: rgba(0, 0, 0, 0.8);
+        border-radius: 4px;
+      }
+      #minimap-canvas {
+        width: 100%;
+        height: 100%;
+      }
+
+      /* Event log */
+      #event-log {
+        position: absolute;
+        bottom: 8px;
+        left: 10px;
+        right: 10px;
+        font-size: 11px;
+        color: #999;
+        background: rgba(0, 0, 0, 0.5);
+        padding: 4px 8px;
+        border-radius: 3px;
+        max-height: 80px;
+        overflow: hidden;
+      }
+
+      /* Placement context menu */
+      #placement-menu {
+        position: absolute;
+        display: none;
+        background: rgba(10, 10, 10, 0.92);
+        border: 1px solid #555;
+        border-radius: 6px;
+        padding: 4px 0;
+        z-index: 90;
+        min-width: 160px;
+        box-shadow: 0 4px 16px rgba(0,0,0,0.6);
+      }
+      #placement-menu button {
+        display: block;
+        width: 100%;
+        background: transparent;
+        border: none;
+        color: #e0e0e0;
+        padding: 8px 16px;
+        font-family: inherit;
+        font-size: 13px;
+        cursor: pointer;
+        text-align: left;
+      }
+      #placement-menu button:hover {
+        background: rgba(68, 170, 255, 0.2);
+        color: #4af;
+      }
+
+      /* Setup overlay */
+      #setup-overlay {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        text-align: center;
+        font-size: 24px;
+        color: #0f0;
+        text-shadow: 0 0 20px #0f0;
+        pointer-events: none;
+      }
+
+      /* End screen */
+      #end-screen {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0, 0, 0, 0.85);
+        display: none;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        z-index: 100;
+      }
+      #end-screen h1 {
+        font-size: 48px;
+        margin-bottom: 30px;
+      }
+      #end-screen .stats-grid {
+        display: grid;
+        grid-template-columns: auto auto;
+        gap: 8px 24px;
+        margin-bottom: 30px;
+        font-size: 15px;
+      }
+      #end-screen .stats-grid .label {
+        color: #888;
+        text-align: right;
+      }
+      #end-screen .stats-grid .value {
+        color: #fff;
+        text-align: left;
+      }
+      #end-screen .buttons {
+        display: flex;
+        gap: 15px;
+      }
+      #end-screen button {
+        background: transparent;
+        border: 1px solid #555;
+        color: #e0e0e0;
+        padding: 10px 24px;
+        font-family: inherit;
+        font-size: 14px;
+        cursor: pointer;
+        border-radius: 4px;
+        transition: all 0.2s;
+      }
+      #end-screen button:hover {
+        border-color: #0f0;
+        color: #0f0;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <!-- HUD -->
+      <div id="hud">
+        <div id="hud-top">
+          <span id="hud-timer">00:00</span>
+          <span id="hud-camera-mode">Follow Cam</span>
+          <span id="hud-interceptor-count">Interceptors: 0</span>
+        </div>
+        <div id="minimap-container">
+          <canvas id="minimap-canvas" width="150" height="150"></canvas>
+        </div>
+        <div id="hud-bottom">
+          <div id="hud-stats">
+            Speed: --<br>
+            Heading: --<br>
+            Dist to Target: --<br>
+            Threats: 0
+          </div>
+        </div>
+        <div id="event-log"></div>
+      </div>
+
+      <!-- Setup overlay -->
+      <div id="setup-overlay">
+        Press ENTER to Launch<br>
+        <span style="font-size: 14px; color: #888;">Right-click to deploy interceptors | Left-click to orbit</span>
+      </div>
+
+      <!-- Placement context menu -->
+      <div id="placement-menu">
+        <button id="btn-deploy">Deploy Interceptor</button>
+      </div>
+
+      <!-- End screen -->
+      <div id="end-screen">
+        <h1 id="end-result"></h1>
+        <div class="stats-grid" id="end-stats"></div>
+        <div class="buttons">
+          <button id="btn-play-again">Play Again</button>
+          <button id="btn-new-game">New Game</button>
+          <button id="btn-settings">Adjust Settings</button>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
